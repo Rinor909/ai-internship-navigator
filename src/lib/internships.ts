@@ -195,18 +195,29 @@ export async function fetchArbeitnowInternships(
   location: string
 ): Promise<CandidateInternship[]> {
   try {
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 4500);
-    const res = await fetch("https://www.arbeitnow.com/api/job-board-api", {
-      signal: controller.signal,
-      headers: { Accept: "application/json" },
-      cache: "no-store",
-    });
-    clearTimeout(timeout);
-    if (!res.ok) return [];
-
-    const json = (await res.json()) as { data?: ArbeitnowJob[] };
-    const jobs = json.data ?? [];
+    const pages = await Promise.all(
+      [1, 2, 3, 4].map(async (page) => {
+        try {
+          const controller = new AbortController();
+          const timeout = setTimeout(() => controller.abort(), 6000);
+          const res = await fetch(
+            `https://www.arbeitnow.com/api/job-board-api?page=${page}`,
+            {
+              signal: controller.signal,
+              headers: { Accept: "application/json" },
+              cache: "no-store",
+            }
+          );
+          clearTimeout(timeout);
+          if (!res.ok) return [];
+          const json = (await res.json()) as { data?: ArbeitnowJob[] };
+          return json.data ?? [];
+        } catch {
+          return [];
+        }
+      })
+    );
+    const jobs = pages.flat().filter((j) => j.url);
     const tokens = `${goal} ${location}`
       .toLowerCase()
       .split(/[^a-z0-9]+/)
@@ -236,9 +247,9 @@ export async function fetchArbeitnowInternships(
         }
         return { job, desc, score, isInternLike };
       })
-      .filter((item) => item.isInternLike || item.score >= 5)
+      .filter((item) => item.isInternLike)
       .sort((a, b) => b.score - a.score)
-      .slice(0, 6);
+      .slice(0, 12);
 
     return scored.map(({ job, desc }, idx) => {
       const title = job.title ?? "Internship Role";
@@ -398,8 +409,12 @@ export async function gatherCandidateInternships(
     sourcesUsed.push(`Arbeitnow Live DACH/EU Feed (${arbeitnowJobs.length} found)`);
   }
 
-  const curated = getCuratedInternships();
-  sourcesUsed.push("Curated Swiss & European Top Internship Index");
+  const liveCount = geminiJobs.length + arbeitnowJobs.length;
+  // Only fall back to curated examples if not enough real postings were found
+  const curated = liveCount >= 4 ? [] : getCuratedInternships();
+  if (curated.length > 0) {
+    sourcesUsed.push("Curated Swiss & European Top Internship Index");
+  }
 
   // Combine & deduplicate by company+title
   const seen = new Set<string>();
