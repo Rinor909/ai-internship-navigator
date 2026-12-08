@@ -1,6 +1,7 @@
 interface CallJsonOptions {
   system: string;
   userText: string;
+  schema: Record<string, unknown>;
   pdfBase64?: string;
   maxTokens?: number;
 }
@@ -52,7 +53,14 @@ function extractJsonObject<T>(raw: string): T {
   if (start === -1 || end === -1 || end <= start) {
     throw new Error("Model did not return valid JSON.");
   }
-  return JSON.parse(cleaned.slice(start, end + 1)) as T;
+  const slice = cleaned.slice(start, end + 1);
+  try {
+    return JSON.parse(slice) as T;
+  } catch {
+    // Strip trailing commas before ] or } as a fallback repair
+    const repaired = slice.replace(/,\s*([}\]])/g, "$1");
+    return JSON.parse(repaired) as T;
+  }
 }
 
 async function callAnthropic<T>(
@@ -98,8 +106,17 @@ async function callAnthropic<T>(
       },
       body: JSON.stringify({
         model,
-        max_tokens: options.maxTokens ?? 3000,
+        max_tokens: options.maxTokens ?? 6000,
         system: options.system,
+        tools: [
+          {
+            name: "submit_structured_output",
+            description:
+              "Submit the final structured response strictly following the JSON schema.",
+            input_schema: options.schema,
+          },
+        ],
+        tool_choice: { type: "tool", name: "submit_structured_output" },
         messages: [{ role: "user", content: userContent }],
       }),
     });
@@ -107,18 +124,37 @@ async function callAnthropic<T>(
     if (res.ok) {
       cachedAnthropicModel = model;
       const body = (await res.json()) as {
-        content?: Array<{ type: string; text?: string }>;
+        stop_reason?: string;
+        content?: Array<{
+          type: string;
+          name?: string;
+          input?: unknown;
+          text?: string;
+        }>;
       };
+
+      const toolBlock = (body.content ?? []).find(
+        (c) => c.type === "tool_use" && c.input && typeof c.input === "object"
+      );
+      if (toolBlock?.input) {
+        return {
+          data: toolBlock.input as T,
+          provider: `Anthropic (${model})`,
+        };
+      }
+
       const text = (body.content ?? [])
         .filter((c) => c.type === "text")
         .map((c) => c.text ?? "")
         .join("\n");
-      return { data: extractJsonObject<T>(text), provider: `Anthropic (${model})` };
+      return {
+        data: extractJsonObject<T>(text),
+        provider: `Anthropic (${model})`,
+      };
     }
 
     const errText = await res.text();
-    lastError = `${model}: ${res.status} ${errText.slice(0, 200)}`;
-    // Only retry another model if it was a model-not-found (404)
+    lastError = `${model}: ${res.status} ${errText.slice(0, 220)}`;
     if (res.status !== 404) {
       break;
     }
@@ -155,7 +191,6 @@ async function callGemini<T>(
       body: JSON.stringify({
         contents: [{ role: "user", parts }],
         generationConfig: {
-          temperature: 0.3,
           responseMimeType: "application/json",
         },
       }),
@@ -171,7 +206,8 @@ async function callGemini<T>(
     candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
   };
   const text =
-    body.candidates?.[0]?.content?.parts?.map((p) => p.text ?? "").join("\n") ?? "";
+    body.candidates?.[0]?.content?.parts?.map((p) => p.text ?? "").join("\n") ??
+    "";
   return { data: extractJsonObject<T>(text), provider: `Gemini (${model})` };
 }
 

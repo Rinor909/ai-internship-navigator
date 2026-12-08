@@ -11,6 +11,40 @@ interface InterviewEvalRequest {
   internship?: Partial<RankedInternship>;
 }
 
+const INTERVIEW_EVAL_SCHEMA: Record<string, unknown> = {
+  type: "object",
+  required: [
+    "overallScore",
+    "verdict",
+    "starBreakdown",
+    "strengths",
+    "critiques",
+    "upgradedAnswer",
+  ],
+  properties: {
+    overallScore: { type: "number" },
+    verdict: { type: "string" },
+    starBreakdown: {
+      type: "object",
+      required: [
+        "situationTask",
+        "actionOwnership",
+        "quantifiedResult",
+        "roleFit",
+      ],
+      properties: {
+        situationTask: { type: "number" },
+        actionOwnership: { type: "number" },
+        quantifiedResult: { type: "number" },
+        roleFit: { type: "number" },
+      },
+    },
+    strengths: { type: "array", items: { type: "string" } },
+    critiques: { type: "array", items: { type: "string" } },
+    upgradedAnswer: { type: "string" },
+  },
+};
+
 export async function POST(req: NextRequest) {
   try {
     const body = (await req.json()) as InterviewEvalRequest;
@@ -27,37 +61,25 @@ export async function POST(req: NextRequest) {
     }
 
     const system = `You are a demanding but constructive HSG / top European campus recruiter evaluating a student's mock interview answer for a competitive internship.
-Grade honestly (don't hand out 95s for vague answers). Check STAR structure, concrete ownership ("I" vs "we"), quantified impact, and alignment with the target firm.
-Return ONLY valid JSON matching the exact schema. No markdown fences.`;
+Grade honestly (don't hand out 95s for vague answers). Check STAR structure, personal ownership, quantified impact, and alignment with the target firm.
+Call the submit_structured_output tool with your evaluation.`;
 
     const userText = `TARGET ROLE: ${internship?.title ?? "Internship"} at ${internship?.company ?? "Target Firm"} (${internship?.location ?? "Europe"})
 INTERVIEW QUESTION: "${question}"
 STUDENT'S ANSWER:
 "${answer.slice(0, 4000)}"
 
-${cvText ? `STUDENT CV CONTEXT (use real facts when writing upgradedAnswer):\n${cvText.slice(0, 3500)}` : ""}
+${cvText ? `STUDENT CV CONTEXT:\n${cvText.slice(0, 3500)}` : ""}
 
-Return ONLY a valid JSON object with this exact structure:
-{
-  "overallScore": 74,
-  "verdict": "3-6 word punchy verdict e.g. 'Solid logic, needs sharper metrics'",
-  "starBreakdown": {
-    "situationTask": 80,
-    "actionOwnership": 72,
-    "quantifiedResult": 60,
-    "roleFit": 82
-  },
-  "strengths": ["specific thing that landed well 1", "specific strength 2"],
-  "critiques": ["concrete critique / what an interviewer would push back on 1", "concrete critique 2"],
-  "upgradedAnswer": "A crisp, natural 4-5 sentence A+ spoken STAR version of the student's own answer (grounded in their real details, ready to say out loud in 45 seconds)"
-}`;
+Provide 2 strengths, 2 critiques, STAR scores (0-100), a 3-6 word verdict, and a natural 4-5 sentence A+ spoken upgradedAnswer.`;
 
     const { data, provider } = await generateStructuredJson<
       Omit<InterviewEvalResponse, "provider">
     >({
       system,
       userText,
-      maxTokens: 1400,
+      schema: INTERVIEW_EVAL_SCHEMA,
+      maxTokens: 2500,
     });
 
     const clamp = (n: number | undefined) =>
@@ -81,7 +103,9 @@ Return ONLY a valid JSON object with this exact structure:
     return NextResponse.json(response);
   } catch (err) {
     const message =
-      err instanceof Error ? err.message : "Failed to evaluate interview answer.";
+      err instanceof Error
+        ? err.message
+        : "Failed to evaluate interview answer.";
     return NextResponse.json({ error: message }, { status: 500 });
   }
 }

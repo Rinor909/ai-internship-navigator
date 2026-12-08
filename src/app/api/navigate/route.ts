@@ -28,6 +28,64 @@ interface AiNavigateOutput {
   }>;
 }
 
+const NAVIGATE_SCHEMA: Record<string, unknown> = {
+  type: "object",
+  required: ["cvProfile", "rankedMatches"],
+  properties: {
+    cvProfile: {
+      type: "object",
+      required: [
+        "headline",
+        "readinessScore",
+        "detectedTrack",
+        "strengths",
+        "improvements",
+        "linkedinSearchQuery",
+      ],
+      properties: {
+        headline: { type: "string" },
+        readinessScore: { type: "number" },
+        detectedTrack: { type: "string" },
+        strengths: { type: "array", items: { type: "string" } },
+        improvements: {
+          type: "array",
+          items: {
+            type: "object",
+            required: ["issue", "fix"],
+            properties: {
+              issue: { type: "string" },
+              fix: { type: "string" },
+            },
+          },
+        },
+        linkedinSearchQuery: { type: "string" },
+      },
+    },
+    rankedMatches: {
+      type: "array",
+      items: {
+        type: "object",
+        required: [
+          "candidateId",
+          "matchScore",
+          "salaryEstimate",
+          "whyYouFit",
+          "skillGaps",
+          "applicationTip",
+        ],
+        properties: {
+          candidateId: { type: "string" },
+          matchScore: { type: "number" },
+          salaryEstimate: { type: "string" },
+          whyYouFit: { type: "array", items: { type: "string" } },
+          skillGaps: { type: "array", items: { type: "string" } },
+          applicationTip: { type: "string" },
+        },
+      },
+    },
+  },
+};
+
 export async function POST(req: NextRequest) {
   try {
     const body = (await req.json()) as NavigateRequestBody;
@@ -68,53 +126,32 @@ export async function POST(req: NextRequest) {
       snippet: c.snippet,
     }));
 
-    const system = `You are an elite university career strategist and internship matching agent specializing in European & Swiss (HSG / ETH / DACH / London) student recruiting.
-Analyze the student's CV and target internship goal, diagnose their CV sharply, and select & rank the TOP 6 best-fitting internships from the provided candidate pool.
-Be specific, concrete, and realistic — reference real details from the student's CV.
-Return ONLY valid JSON matching the exact schema requested. No markdown fences or commentary.`;
+    const system = `You are an elite university career strategist and internship matching agent for University of St. Gallen (HSG) and European students.
+Audit the student's CV sharply and select & rank the TOP 6 best-fitting internships from the candidate pool.
+Keep every bullet concise (max 15-20 words each) and grounded in real details from the CV.
+Call the submit_structured_output tool with your complete structured result.`;
 
     const userText = `STUDENT TARGET GOAL:
 - Target internship: ${goal}
 - Preferred location: ${location}
 - Work mode preference: ${workMode}
 
-${cvText ? `STUDENT CV TEXT:\n${cvText.slice(0, 12000)}` : "STUDENT CV: Provided as attached PDF document."}
+${cvText ? `STUDENT CV TEXT:\n${cvText.slice(0, 10000)}` : "STUDENT CV: Provided as attached PDF document."}
 
-CANDIDATE INTERNSHIPS POOL (JSON):
-${JSON.stringify(candidateSummary, null, 2)}
+CANDIDATE INTERNSHIPS POOL:
+${JSON.stringify(candidateSummary)}
 
-Return ONLY a valid JSON object with this exact structure:
-{
-  "cvProfile": {
-    "headline": "1-sentence sharp positioning summary of this candidate",
-    "readinessScore": 78,
-    "detectedTrack": "e.g. Finance / Consulting / Tech & Product",
-    "strengths": ["specific strength 1 from CV", "specific strength 2", "specific strength 3"],
-    "improvements": [
-      { "issue": "concrete CV flaw", "fix": "exact actionable fix" },
-      { "issue": "concrete CV flaw 2", "fix": "exact actionable fix 2" },
-      { "issue": "concrete CV flaw 3", "fix": "exact actionable fix 3" }
-    ],
-    "linkedinSearchQuery": "best 3-5 keyword LinkedIn internship search query for this student"
-  },
-  "rankedMatches": [
-    {
-      "candidateId": "exact id from the candidate pool above",
-      "matchScore": 88,
-      "salaryEstimate": "e.g. CHF 4,200 - 5,000 / mo",
-      "whyYouFit": ["specific CV-to-role match reason 1", "specific reason 2"],
-      "skillGaps": ["1-2 concrete missing skills or keywords"],
-      "applicationTip": "1 razor-sharp tip to stand out when applying to this company"
-    }
-  ]
-}
-Select exactly 6 distinct candidateIds sorted from highest matchScore to lowest. Keep matchScore realistic (55-96).`;
+Instructions:
+- Provide 3 strengths and 3 improvements in cvProfile.
+- Select exactly 6 distinct candidateIds from the pool above, sorted highest matchScore to lowest (range 58-96).
+- Give 2 concise whyYouFit bullets, 1-2 skillGaps, and 1 razor-sharp applicationTip per match.`;
 
     const { data, provider } = await generateStructuredJson<AiNavigateOutput>({
       system,
       userText,
+      schema: NAVIGATE_SCHEMA,
       pdfBase64: cvPdfBase64,
-      maxTokens: 3200,
+      maxTokens: 5500,
     });
 
     const candidateMap = new Map(candidates.map((c) => [c.id, c]));
@@ -123,6 +160,7 @@ Select exactly 6 distinct candidateIds sorted from highest matchScore to lowest.
     for (const match of data.rankedMatches ?? []) {
       const base = candidateMap.get(match.candidateId);
       if (!base) continue;
+      if (internships.some((i) => i.id === base.id)) continue;
       internships.push({
         id: base.id,
         title: base.title,
@@ -132,16 +170,21 @@ Select exactly 6 distinct candidateIds sorted from highest matchScore to lowest.
         source: base.source,
         matchScore: Math.max(40, Math.min(99, Math.round(match.matchScore || 75))),
         salaryEstimate: match.salaryEstimate || base.salaryHint || "Competitive",
-        whyYouFit: Array.isArray(match.whyYouFit) ? match.whyYouFit.slice(0, 3) : [],
-        skillGaps: Array.isArray(match.skillGaps) ? match.skillGaps.slice(0, 3) : [],
-        applicationTip: match.applicationTip || "Highlight quantified impact at the top of your CV.",
+        whyYouFit: Array.isArray(match.whyYouFit)
+          ? match.whyYouFit.slice(0, 3)
+          : [],
+        skillGaps: Array.isArray(match.skillGaps)
+          ? match.skillGaps.slice(0, 3)
+          : [],
+        applicationTip:
+          match.applicationTip ||
+          "Highlight quantified impact at the top of your CV.",
         linkedinUrl: base.linkedinUrl,
         applyUrl: base.url,
         description: base.snippet,
       });
     }
 
-    // Ensure at least 4 internships even if an ID didn't match verbatim
     if (internships.length < 4) {
       for (const fallback of candidates) {
         if (internships.some((i) => i.id === fallback.id)) continue;
@@ -159,7 +202,8 @@ Select exactly 6 distinct candidateIds sorted from highest matchScore to lowest.
             `Strong campus-to-industry stepping stone in ${fallback.location}`,
           ],
           skillGaps: fallback.tags.slice(0, 2),
-          applicationTip: "Tailor your top 3 bullets to mirror the job's core keywords.",
+          applicationTip:
+            "Tailor your top 3 bullets to mirror the job's core keywords.",
           linkedinUrl: fallback.linkedinUrl,
           applyUrl: fallback.url,
           description: fallback.snippet,
@@ -173,12 +217,14 @@ Select exactly 6 distinct candidateIds sorted from highest matchScore to lowest.
       provider,
       sourcesUsed,
       agentSteps: [
-        "Parsed student CV & extracted skills, academic profile, and positioning gaps",
+        "Audited student CV & identified strengths and recruiter fixes",
         `Scanned ${candidates.length} internship candidates across ${sourcesUsed.length} sources`,
-        `Ranked top ${internships.length} matches & generated LinkedIn internship deep-links`,
+        `Ranked top ${internships.length} matches with LinkedIn internship deep-links`,
       ],
       cvProfile: {
-        headline: data.cvProfile?.headline || "Ambitious student candidate ready for targeted internship roles.",
+        headline:
+          data.cvProfile?.headline ||
+          "Ambitious HSG student candidate ready for targeted internship roles.",
         readinessScore: Math.max(
           35,
           Math.min(99, Math.round(data.cvProfile?.readinessScore || 75))
@@ -194,7 +240,8 @@ Select exactly 6 distinct candidateIds sorted from highest matchScore to lowest.
 
     return NextResponse.json(response);
   } catch (err) {
-    const message = err instanceof Error ? err.message : "Failed to navigate internships.";
+    const message =
+      err instanceof Error ? err.message : "Failed to navigate internships.";
     return NextResponse.json({ error: message }, { status: 500 });
   }
 }
