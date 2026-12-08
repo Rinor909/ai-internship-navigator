@@ -84,7 +84,7 @@ const CURATED_INTERNSHIPS: Omit<CandidateInternship, "linkedinUrl">[] = [
     location: "Baar-Zug, Switzerland",
     workMode: "On-site",
     source: "Curated Swiss/EU",
-    url: "https://www.partnersgroup.com/en/careers/students-and-graduates/",
+    url: "",
     tags: ["Private Equity", "Finance", "Due Diligence", "Modeling", "Investing"],
     snippet:
       "Support investment teams on commercial due diligence, financial modeling, and portfolio value creation across buyout, infrastructure, and private debt.",
@@ -136,7 +136,7 @@ const CURATED_INTERNSHIPS: Omit<CandidateInternship, "linkedinUrl">[] = [
     location: "Zurich, Switzerland",
     workMode: "Hybrid",
     source: "Curated Swiss/EU",
-    url: "https://careers.abb/global/en/students",
+    url: "",
     tags: ["Venture Capital", "Climate Tech", "Strategy", "Startups", "B2B"],
     snippet:
       "Source industrial AI, robotics, and electrification startups; conduct technical/market diligence and prepare investment memos.",
