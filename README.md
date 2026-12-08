@@ -1,56 +1,19 @@
-# AI Internship Navigator
+# HSG InternPilot — AI Internship Navigator
 
-AI career agent built with **Next.js + Anthropic Claude / Gemini + Vercel** that analyzes a student's CV, sources matching internships with direct LinkedIn Internship deep-links (`f_E=1`), and tailors CV bullets + outreach messages per role.
+AI career copilot built for **University of St. Gallen (HSG)** students using **Next.js, Anthropic Claude / Gemini, and Vercel**.
 
-## Team Split
+## Key Features
+- **Split-Screen Copilot Workspace** — warm editorial Notion/Arc-inspired UI with sticky sidebar controls and live 3-step Agent execution log.
+- **CV Readiness Audit** — native PDF or pasted CV analysis with score gauge, strengths, priority fixes, and custom LinkedIn Internship deep-link (`f_E=1`).
+- **Live Internship Discovery + Filter & Sort Bar** — combines Gemini Google Search grounding (optional), Arbeitnow live DACH/EU job API, and curated top Swiss/EU internships; filter by company/mode and sort by Match %, Est. Pay, or Company.
+- **3-Tab Tailor & Prep Studio** per role:
+  1. **CV Upgrades & DM:** Before → After quantified CV bullets, ATS keywords, <280-char LinkedIn DM, and short motivation note.
+  2. **Live CV Preview (PDF):** Formatted Swiss 1-page CV sheet with toggleable AI highlights and 1-click **Print / Save as PDF**.
+  3. **Voice Practice Interview:** Role-specific mock question with browser Web Speech API mic dictation + instant AI STAR grading (`POST /api/interview-eval`) and A+ spoken rewrite.
+- **Saved Application Tracker** — persistent browser Kanban board (`Shortlisted → Applied → Interview`).
 
-- **Person A (Backend & AI Agent):** `src/lib/*`, `src/app/api/*`, Vercel env config
-- **Person B (Frontend UI):** `src/app/page.tsx`, `src/app/layout.tsx`, `src/app/globals.css`, `src/components/*`
-
-## Setup
-
-1. Install dependencies:
-   ```bash
-   npm install
-   ```
-2. Copy `.env.example` to `.env.local` and add your key(s):
-   ```bash
-   cp .env.example .env.local
-   ```
-   - `ANTHROPIC_API_KEY` (primary AI engine)
-   - `GEMINI_API_KEY` (optional: enables live Google Search grounding for real-time internship discovery + fallback LLM)
-3. Run locally:
-   ```bash
-   npm run dev
-   ```
-
-## API Contracts (for Person B)
-
-All response TypeScript types are exported from `src/lib/types.ts`.
-
-### `GET /api/health`
-Returns `{ status: "ok", providers: { anthropic: boolean, gemini: boolean } }`.
-
-### `POST /api/navigate`
-**Request JSON:**
-```json
-{
-  "goal": "Summer 2026 Consulting or Product internship",
-  "location": "Zurich, Switzerland",
-  "workMode": "Hybrid",
-  "cvText": "Student CV text...",
-  "cvPdfBase64": "optional base64-encoded PDF (without data: prefix)"
-}
-```
-**Response:** `NavigateResponse` (contains `provider`, `sourcesUsed`, `agentSteps`, `cvProfile`, and 6 ranked `internships` each with `matchScore`, `whyYouFit`, `skillGaps`, `linkedinUrl`, `applyUrl`).
-
-### `POST /api/tailor`
-**Request JSON:**
-```json
-{
-  "cvText": "Student CV text...",
-  "cvPdfBase64": "optional base64-encoded PDF",
-  "internship": { "...RankedInternship object from /api/navigate..." }
-}
-```
-**Response:** `TailorResponse` (`tailoredSummary`, `bulletRewrites[]`, `keywordsToAdd[]`, `coldOutreachMessage`, `coverNote`, `interviewQuestion`).
+## API Routes
+- `GET /api/health`
+- `POST /api/navigate`
+- `POST /api/tailor`
+- `POST /api/interview-eval`

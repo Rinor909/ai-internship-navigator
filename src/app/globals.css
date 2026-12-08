@@ -2,9 +2,33 @@
 
 @theme inline {
   --font-sans: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-serif: var(--font-serif), Georgia, serif;
   --font-mono: var(--font-mono), ui-monospace, SFMono-Regular, monospace;
 }
 
 html {
   scroll-behavior: smooth;
+}
+
+/* Clean 1-page printable CV export when clicking Save as PDF */
+@media print {
+  body * {
+    visibility: hidden !important;
+  }
+  #printable-cv-sheet,
+  #printable-cv-sheet * {
+    visibility: visible !important;
+  }
+  #printable-cv-sheet {
+    position: fixed !important;
+    inset: 0 !important;
+    width: 100% !important;
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 28px 36px !important;
+    border: none !important;
+    box-shadow: none !important;
+    background: #ffffff !important;
+    color: #111111 !important;
+  }
 }

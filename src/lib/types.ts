@@ -68,3 +68,26 @@ export interface TailorResponse {
     howToAnswer: string;
   };
 }
+
+export interface InterviewEvalResponse {
+  provider: string;
+  overallScore: number;
+  verdict: string;
+  starBreakdown: {
+    situationTask: number;
+    actionOwnership: number;
+    quantifiedResult: number;
+    roleFit: number;
+  };
+  strengths: string[];
+  critiques: string[];
+  upgradedAnswer: string;
+}
+
+export type TrackerStage = "saved" | "applied" | "interview";
+
+export interface TrackedInternship {
+  internship: RankedInternship;
+  stage: TrackerStage;
+  savedAt: string;
+}
