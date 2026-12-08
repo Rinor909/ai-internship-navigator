@@ -6,12 +6,77 @@
   --font-mono: var(--font-mono), ui-monospace, SFMono-Regular, monospace;
 }
 
+:root {
+  --brand-color: #146c3b;
+  color-scheme: light;
+}
+
 html {
   scroll-behavior: smooth;
 }
 
+body {
+  accent-color: var(--brand-color);
+  background-image:
+    radial-gradient(ellipse 80% 50% at 65% -10%, rgba(20, 108, 59, 0.06), transparent 65%),
+    radial-gradient(ellipse 60% 45% at 10% 0%, rgba(180, 130, 70, 0.05), transparent 60%);
+  background-attachment: fixed;
+}
+
+/* Subtle fixed physical-paper grain overlay (GPU-safe, pointer-events-none) */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  pointer-events: none;
+  opacity: 0.022;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* Fallback for older browsers without accent-color */
+@supports not (accent-color: #146c3b) {
+  input[type="checkbox"]:checked {
+    background-color: #146c3b;
+    border-color: #146c3b;
+  }
+}
+
+@keyframes fadeSlideUp {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes drawerSlideIn {
+  from {
+    opacity: 0.6;
+    transform: translateX(28px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.animate-enter {
+  animation: fadeSlideUp 0.55s cubic-bezier(0.32, 0.72, 0, 1) both;
+}
+
+.animate-drawer {
+  animation: drawerSlideIn 0.42s cubic-bezier(0.32, 0.72, 0, 1) both;
+}
+
 /* Clean 1-page printable CV export when clicking Save as PDF */
 @media print {
+  body::before {
+    display: none !important;
+  }
   body * {
     visibility: hidden !important;
   }

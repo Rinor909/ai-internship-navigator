@@ -134,6 +134,7 @@ export function TailorDrawer({
     const md = [
       `# HSG InternPilot Pack: ${internship.title} @ ${internship.company}`,
       `Location: ${internship.location} | Match: ${internship.matchScore}%`,
+      `Posting: ${internship.applyUrl || internship.linkedinUrl}`,
       `LinkedIn: ${internship.linkedinUrl}`,
       "",
       "## Tailored CV Summary",
@@ -219,11 +220,11 @@ export function TailorDrawer({
     setEvalError(null);
     try {
       const res = await apiPost("/api/interview-eval", {
-          question: data.interviewQuestion.question,
-          answer: answerText.trim(),
-          cvText,
-          internship,
-        });
+        question: data.interviewQuestion.question,
+        answer: answerText.trim(),
+        cvText,
+        internship,
+      });
       const json = (await res.json()) as InterviewEvalResponse & { error?: string };
       if (!res.ok) throw new Error(json.error || "Evaluation failed.");
       setEvalResult(json);
@@ -235,24 +236,31 @@ export function TailorDrawer({
   }
 
   const candidate = extractCandidateName(cvText);
+  const hasDirectPosting =
+    Boolean(internship.applyUrl) && internship.applyUrl !== internship.linkedinUrl;
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-end">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label={`Tailor CV for ${internship.title}`}
+      className="fixed inset-0 z-50 flex justify-end overscroll-contain"
+    >
       <div
-        className="fixed inset-0 bg-stone-950/40 backdrop-blur-[2px]"
+        className="fixed inset-0 overflow-hidden overscroll-contain bg-stone-950/45 backdrop-blur-xs transition-opacity"
         onClick={onClose}
       />
 
-      <div className="relative z-10 flex h-full w-full max-w-2xl flex-col bg-[#FAF8F4] shadow-2xl border-l border-[#E7E3DA]">
+      <div className="animate-drawer relative z-10 flex h-full w-full max-w-2xl flex-col bg-[#FAF8F4] shadow-2xl border-l border-[#E7E3DA] overscroll-contain">
         {/* Header */}
-        <div className="border-b border-[#E7E3DA] bg-white px-6 pt-4 pb-0 space-y-3">
+        <div className="border-b border-[#E7E3DA] bg-white px-6 pt-5 pb-3.5 space-y-3.5">
           <div className="flex items-start justify-between gap-4">
-            <div className="space-y-0.5 min-w-0">
-              <div className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#146C3B]">
-                <Sparkles className="h-3.5 w-3.5" />
-                Tailor &amp; Interview Studio · {internship.company}
+            <div className="space-y-1 min-w-0">
+              <div className="inline-flex items-center gap-1.5 rounded-full bg-[#EBF5EE] px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-[0.14em] text-[#146C3B]">
+                <Sparkles className="h-3 w-3" />
+                {internship.company} · {internship.matchScore}% Match
               </div>
-              <h2 className="font-serif text-xl font-semibold text-stone-900 truncate">
+              <h2 className="font-serif text-xl sm:text-2xl font-semibold text-stone-950 truncate">
                 {internship.title}
               </h2>
             </div>
@@ -262,29 +270,29 @@ export function TailorDrawer({
                 <button
                   type="button"
                   onClick={downloadBrief}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-[#E7E3DA] bg-[#FAF8F4] px-2.5 py-1.5 text-xs font-semibold text-stone-700 hover:bg-stone-100 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded-full ring-1 ring-stone-900/10 bg-[#FAF8F4] px-3 py-1.5 text-xs font-semibold text-stone-700 hover:bg-stone-100 transition cursor-pointer"
                 >
                   <Download className="h-3.5 w-3.5" />
-                  .md
+                  Export .md
                 </button>
               )}
               <button
                 type="button"
                 onClick={onClose}
                 aria-label="Close studio"
-                className="rounded-lg p-1.5 text-stone-500 hover:bg-stone-100 hover:text-stone-900 cursor-pointer"
+                className="rounded-full p-1.5 text-stone-500 hover:bg-stone-100 hover:text-stone-900 transition cursor-pointer"
               >
                 <X className="h-5 w-5" />
               </button>
             </div>
           </div>
 
-          {/* Sub-Tabs */}
-          <div className="flex items-center gap-1 -mb-px">
+          {/* Segmented Pill Sub-Tabs */}
+          <div className="flex items-center gap-1 rounded-full bg-[#F2EFE8] p-1 ring-1 ring-stone-900/[0.05]">
             {(
               [
                 { id: "upgrades", label: "CV Upgrades & DM", icon: Sparkles },
-                { id: "preview", label: "Live CV Preview (PDF)", icon: FileText },
+                { id: "preview", label: "CV Preview (PDF)", icon: FileText },
                 { id: "interview", label: "Practice Interview", icon: Mic },
               ] as const
             ).map((tab) => {
@@ -295,14 +303,14 @@ export function TailorDrawer({
                   key={tab.id}
                   type="button"
                   onClick={() => setActiveTab(tab.id)}
-                  className={`inline-flex items-center gap-1.5 px-3.5 py-2.5 text-xs font-semibold border-b-2 transition cursor-pointer ${
+                  className={`flex-1 inline-flex items-center justify-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-all duration-300 cursor-pointer ${
                     active
-                      ? "border-[#146C3B] text-[#146C3B]"
-                      : "border-transparent text-stone-500 hover:text-stone-900"
+                      ? "bg-white text-stone-950 shadow-xs ring-1 ring-stone-900/[0.06]"
+                      : "text-stone-600 hover:text-stone-950"
                   }`}
                 >
-                  <Icon className="h-3.5 w-3.5" />
-                  {tab.label}
+                  <Icon className="h-3.5 w-3.5 text-[#146C3B]" />
+                  <span className="truncate">{tab.label}</span>
                 </button>
               );
             })}
@@ -310,15 +318,15 @@ export function TailorDrawer({
         </div>
 
         {/* Body */}
-        <div className="flex-1 overflow-y-auto p-6 space-y-5">
+        <div className="flex-1 overflow-y-auto overscroll-contain p-6 space-y-5">
           {loading && (
             <div className="flex flex-col items-center justify-center py-20 text-center space-y-4">
-              <div className="h-12 w-12 rounded-2xl bg-[#EBF5EE] flex items-center justify-center">
+              <div className="h-12 w-12 rounded-2xl bg-[#EBF5EE] ring-1 ring-[#146C3B]/20 flex items-center justify-center">
                 <Loader2 className="h-6 w-6 animate-spin text-[#146C3B]" />
               </div>
               <div className="space-y-1">
                 <p className="text-sm font-semibold text-stone-900">
-                  Tailoring your CV &amp; prep pack for {internship.company}...
+                  Crafting your tailored pack for {internship.company}...
                 </p>
                 <p className="text-xs text-stone-500">
                   Quantifying bullets, aligning ATS keywords, and generating role questions
@@ -328,18 +336,18 @@ export function TailorDrawer({
           )}
 
           {error && !loading && (
-            <div className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700">
+            <div className="rounded-2xl ring-1 ring-rose-200 bg-rose-50 p-4 text-sm text-rose-700">
               {error}
             </div>
           )}
 
           {/* TAB 1: BULLET UPGRADES & OUTREACH */}
           {data && !loading && activeTab === "upgrades" && (
-            <div className="space-y-5">
+            <div className="animate-enter space-y-5">
               {/* Tailored Summary */}
-              <div className="rounded-xl border border-[#C6E6D0] bg-[#F2F9F4] p-4 space-y-2">
+              <div className="rounded-2xl ring-1 ring-[#146C3B]/20 bg-[#F2F9F4] p-4 space-y-2">
                 <div className="flex items-center justify-between">
-                  <h3 className="text-xs font-bold uppercase tracking-wider text-[#146C3B]">
+                  <h3 className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#146C3B]">
                     Tailored CV Profile Summary
                   </h3>
                   <button
@@ -366,14 +374,14 @@ export function TailorDrawer({
               {/* ATS Keywords */}
               {data.keywordsToAdd.length > 0 && (
                 <div className="space-y-2">
-                  <h3 className="text-xs font-bold uppercase tracking-wider text-stone-500">
+                  <h3 className="text-[11px] font-bold uppercase tracking-[0.14em] text-stone-500">
                     ATS Keywords to Mirror
                   </h3>
                   <div className="flex flex-wrap gap-1.5">
                     {data.keywordsToAdd.map((kw) => (
                       <span
                         key={kw}
-                        className="rounded-lg border border-[#E7E3DA] bg-white px-2.5 py-1 text-xs font-semibold text-stone-800"
+                        className="rounded-full ring-1 ring-stone-900/[0.08] bg-white px-3 py-1 text-xs font-semibold text-stone-800 shadow-2xs"
                       >
                         + {kw}
                       </span>
@@ -384,22 +392,22 @@ export function TailorDrawer({
 
               {/* Before -> After Bullets */}
               <div className="space-y-3">
-                <h3 className="text-xs font-bold uppercase tracking-wider text-stone-500">
+                <h3 className="text-[11px] font-bold uppercase tracking-[0.14em] text-stone-500">
                   Before → After CV Bullet Upgrades
                 </h3>
                 {data.bulletRewrites.map((item, idx) => (
                   <div
                     key={idx}
-                    className="rounded-xl border border-[#E7E3DA] bg-white p-4 space-y-2.5"
+                    className="rounded-2xl ring-1 ring-stone-900/[0.06] bg-white p-4 space-y-2.5 shadow-2xs"
                   >
-                    <div className="rounded-lg bg-rose-50/70 border border-rose-100 p-2.5 text-xs text-rose-900">
+                    <div className="rounded-xl bg-rose-50/70 ring-1 ring-rose-200/70 p-2.5 text-xs text-rose-900">
                       <span className="font-bold uppercase tracking-wider text-[10px] text-rose-600 block mb-0.5">
                         Before
                       </span>
                       <span className="line-through opacity-80">{item.before}</span>
                     </div>
 
-                    <div className="rounded-lg bg-[#F2F9F4] border border-[#C6E6D0] p-3 text-xs text-stone-900 space-y-1.5">
+                    <div className="rounded-xl bg-[#F2F9F4] ring-1 ring-[#146C3B]/20 p-3 text-xs text-stone-900 space-y-1.5">
                       <div className="flex items-center justify-between">
                         <span className="font-bold uppercase tracking-wider text-[10px] text-[#146C3B] inline-flex items-center gap-1">
                           <ArrowRight className="h-3 w-3" /> Upgraded Bullet
@@ -432,9 +440,9 @@ export function TailorDrawer({
               </div>
 
               {/* LinkedIn Cold DM */}
-              <div className="rounded-xl border border-[#0A66C2]/25 bg-white p-4 space-y-2">
+              <div className="rounded-2xl ring-1 ring-[#0A66C2]/25 bg-white p-4 space-y-2 shadow-2xs">
                 <div className="flex items-center justify-between">
-                  <h3 className="text-xs font-bold uppercase tracking-wider text-[#0A66C2] flex items-center gap-1.5">
+                  <h3 className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#0A66C2] flex items-center gap-1.5">
                     <MessageSquare className="h-3.5 w-3.5" />
                     LinkedIn Recruiter / HSG Alumni DM ({data.coldOutreachMessage.length} chars)
                   </h3>
@@ -460,9 +468,9 @@ export function TailorDrawer({
               </div>
 
               {/* Cover Note */}
-              <div className="rounded-xl border border-[#E7E3DA] bg-white p-4 space-y-2">
+              <div className="rounded-2xl ring-1 ring-stone-900/[0.06] bg-white p-4 space-y-2 shadow-2xs">
                 <div className="flex items-center justify-between">
-                  <h3 className="text-xs font-bold uppercase tracking-wider text-stone-600">
+                  <h3 className="text-[11px] font-bold uppercase tracking-[0.14em] text-stone-600">
                     Short Motivation / Cover Note
                   </h3>
                   <button
@@ -490,8 +498,8 @@ export function TailorDrawer({
 
           {/* TAB 2: LIVE FORMATTED CV PREVIEW + SAVE AS PDF */}
           {data && !loading && activeTab === "preview" && (
-            <div className="space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#E7E3DA] bg-white px-4 py-3">
+            <div className="animate-enter space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl ring-1 ring-stone-900/[0.06] bg-white px-4 py-3">
                 <label className="inline-flex items-center gap-2 text-xs font-medium text-stone-700 cursor-pointer">
                   <input
                     type="checkbox"
@@ -499,13 +507,13 @@ export function TailorDrawer({
                     onChange={(e) => setHighlightChanges(e.target.checked)}
                     className="rounded accent-[#146C3B]"
                   />
-                  Highlight AI upgrades in green
+                  <span>Highlight AI upgrades in green</span>
                 </label>
 
                 <button
                   type="button"
                   onClick={() => window.print()}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-stone-900 px-3.5 py-2 text-xs font-semibold text-white hover:bg-stone-800 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded-full bg-stone-900 px-4 py-2 text-xs font-semibold text-white hover:bg-stone-800 transition active:scale-[0.98] cursor-pointer"
                 >
                   <Printer className="h-3.5 w-3.5" />
                   Print / Save as PDF
@@ -515,7 +523,7 @@ export function TailorDrawer({
               {/* Printable 1-Page Swiss CV Sheet */}
               <div
                 id="printable-cv-sheet"
-                className="rounded-xl border border-[#D6D0C4] bg-white p-7 sm:p-8 shadow-sm space-y-5 text-stone-900"
+                className="rounded-2xl ring-1 ring-stone-900/[0.08] bg-white p-7 sm:p-8 shadow-sm space-y-5 text-stone-900"
               >
                 <div className="border-b-2 border-stone-900 pb-3 space-y-1">
                   <h3 className="font-serif text-2xl font-bold tracking-tight">
@@ -599,10 +607,10 @@ export function TailorDrawer({
 
           {/* TAB 3: INTERACTIVE PRACTICE INTERVIEW (VOICE + TEXT) */}
           {data && !loading && activeTab === "interview" && (
-            <div className="space-y-5">
-              <div className="rounded-2xl border border-amber-200/90 bg-[#FFFBF2] p-5 space-y-3">
+            <div className="animate-enter space-y-5">
+              <div className="rounded-2xl ring-1 ring-amber-500/25 bg-[#FFFBF2] p-5 space-y-3">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-amber-900">
+                  <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.12em] text-amber-900">
                     <Target className="h-4 w-4 text-amber-700" />
                     #1 Likely {internship.company} Interview Question
                   </span>
@@ -621,28 +629,28 @@ export function TailorDrawer({
                 </p>
 
                 {showHint && (
-                  <p className="rounded-lg bg-white/80 border border-amber-200/70 p-3 text-xs text-stone-700 leading-relaxed">
+                  <p className="rounded-xl bg-white/90 ring-1 ring-amber-300/50 p-3 text-xs text-stone-700 leading-relaxed">
                     <strong>Tip:</strong> {data.interviewQuestion.howToAnswer}
                   </p>
                 )}
               </div>
 
               {/* Answer Input + Voice Mic */}
-              <div className="rounded-2xl border border-[#E7E3DA] bg-white p-4 space-y-3">
+              <div className="rounded-2xl ring-1 ring-stone-900/[0.06] bg-white p-4 space-y-3 shadow-2xs">
                 <div className="flex items-center justify-between gap-2">
                   <label
                     htmlFor="mockAnswer"
-                    className="text-xs font-bold uppercase tracking-wider text-stone-600"
+                    className="text-[11px] font-bold uppercase tracking-[0.12em] text-stone-600"
                   >
                     Your Spoken or Typed Answer
                   </label>
                   <button
                     type="button"
                     onClick={toggleVoiceRecording}
-                    className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition cursor-pointer ${
+                    className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition cursor-pointer ${
                       isRecording
                         ? "bg-rose-600 text-white animate-pulse"
-                        : "border border-[#E7E3DA] bg-[#FAF8F4] text-stone-800 hover:bg-stone-100"
+                        : "ring-1 ring-stone-900/10 bg-[#FAF8F4] text-stone-800 hover:bg-stone-100"
                     }`}
                   >
                     {isRecording ? (
@@ -670,7 +678,7 @@ export function TailorDrawer({
                   value={answerText}
                   onChange={(e) => setAnswerText(e.target.value)}
                   placeholder="Click 'Answer by Voice' and speak for 30–45 seconds, or type how you would answer in a real interview..."
-                  className="w-full rounded-xl border border-[#E7E3DA] bg-[#FAF8F4] p-3 text-sm text-stone-900 placeholder:text-stone-400 focus:border-[#146C3B] focus:bg-white focus:outline-none"
+                  className="w-full rounded-xl ring-1 ring-stone-900/10 bg-[#FAF8F4] p-3 text-sm text-stone-900 placeholder:text-stone-400 focus:ring-2 focus:ring-[#146C3B] focus:bg-white focus:outline-none"
                 />
 
                 {evalError && (
@@ -682,7 +690,7 @@ export function TailorDrawer({
                     type="button"
                     disabled={evalLoading || !answerText.trim()}
                     onClick={submitInterviewAnswer}
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#146C3B] px-4 py-2 text-xs font-semibold text-white hover:bg-[#0F552E] disabled:opacity-50 cursor-pointer"
+                    className="inline-flex items-center gap-1.5 rounded-full bg-[#146C3B] px-5 py-2 text-xs font-semibold text-white hover:bg-[#0F552E] transition active:scale-[0.98] disabled:opacity-50 cursor-pointer"
                   >
                     {evalLoading ? (
                       <>
@@ -701,17 +709,17 @@ export function TailorDrawer({
 
               {/* AI Evaluation Results */}
               {evalResult && (
-                <div className="rounded-2xl border border-[#E7E3DA] bg-white p-5 space-y-4">
-                  <div className="flex items-center justify-between gap-4 border-b border-[#F0EDE6] pb-3.5">
+                <div className="animate-enter rounded-2xl ring-1 ring-stone-900/[0.06] bg-white p-5 space-y-4 shadow-xs">
+                  <div className="flex items-center justify-between gap-4 border-b border-stone-100 pb-3.5">
                     <div>
-                      <span className="text-[11px] font-bold uppercase tracking-wider text-stone-400 block">
+                      <span className="text-[10px] font-bold uppercase tracking-[0.14em] text-stone-400 block">
                         Recruiter Evaluation
                       </span>
-                      <h4 className="text-base font-bold text-stone-900">
+                      <h4 className="font-serif text-lg font-semibold text-stone-900">
                         {evalResult.verdict}
                       </h4>
                     </div>
-                    <div className="rounded-xl bg-[#EBF5EE] border border-[#C6E6D0] px-3.5 py-2 text-center">
+                    <div className="rounded-2xl bg-[#EBF5EE] ring-1 ring-[#146C3B]/20 px-4 py-2 text-center">
                       <div className="text-xl font-extrabold text-[#146C3B] leading-none">
                         {evalResult.overallScore}
                       </div>
@@ -738,7 +746,7 @@ export function TailorDrawer({
                         </div>
                         <div className="h-2 rounded-full bg-[#F0EDE6] overflow-hidden">
                           <div
-                            className="h-full rounded-full bg-[#146C3B] transition-all duration-500"
+                            className="h-full rounded-full bg-[#146C3B] transition-all duration-700 ease-[cubic-bezier(0.32,0.72,0,1)]"
                             style={{ width: `${val}%` }}
                           />
                         </div>
@@ -748,7 +756,7 @@ export function TailorDrawer({
 
                   {/* Strengths vs Critiques */}
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-                    <div className="rounded-xl bg-[#F2F9F4] p-3 space-y-1.5">
+                    <div className="rounded-xl bg-[#F2F9F4] ring-1 ring-[#146C3B]/15 p-3 space-y-1.5">
                       <p className="font-bold text-[#146C3B]">What landed well</p>
                       {evalResult.strengths.map((s, i) => (
                         <p key={i} className="flex items-start gap-1.5 text-stone-800">
@@ -757,7 +765,7 @@ export function TailorDrawer({
                         </p>
                       ))}
                     </div>
-                    <div className="rounded-xl bg-[#FFFBF2] p-3 space-y-1.5">
+                    <div className="rounded-xl bg-[#FFFBF2] ring-1 ring-amber-400/25 p-3 space-y-1.5">
                       <p className="font-bold text-amber-900">Panel critiques</p>
                       {evalResult.critiques.map((c, i) => (
                         <p key={i} className="text-stone-700">
@@ -768,9 +776,9 @@ export function TailorDrawer({
                   </div>
 
                   {/* A+ Upgraded Spoken Version */}
-                  <div className="rounded-xl border border-[#C6E6D0] bg-[#FAF8F4] p-4 space-y-2">
+                  <div className="rounded-xl ring-1 ring-[#146C3B]/20 bg-[#FAF8F4] p-4 space-y-2">
                     <div className="flex items-center justify-between">
-                      <span className="text-xs font-bold uppercase tracking-wider text-[#146C3B]">
+                      <span className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#146C3B]">
                         A+ Upgraded Spoken Answer (45s)
                       </span>
                       <button
@@ -800,19 +808,32 @@ export function TailorDrawer({
         </div>
 
         {/* Footer */}
-        <div className="border-t border-[#E7E3DA] px-6 py-3.5 bg-white flex items-center justify-between gap-3">
+        <div className="border-t border-[#E7E3DA] px-6 py-3.5 bg-white flex flex-wrap items-center justify-between gap-3">
           <span className="text-[11px] text-stone-500">
             {data ? `Powered by ${data.provider}` : "HSG InternPilot Studio"}
           </span>
-          <a
-            href={internship.linkedinUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center gap-1.5 rounded-xl bg-[#0A66C2] px-4 py-2 text-xs font-semibold text-white hover:bg-[#0955a3]"
-          >
-            Apply on LinkedIn
-            <ExternalLink className="h-3.5 w-3.5" />
-          </a>
+          <div className="flex items-center gap-2">
+            {hasDirectPosting && (
+              <a
+                href={internship.applyUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 rounded-full bg-stone-900 px-4 py-2 text-xs font-semibold text-white hover:bg-stone-800 transition"
+              >
+                View Real Posting
+                <ExternalLink className="h-3.5 w-3.5" />
+              </a>
+            )}
+            <a
+              href={internship.linkedinUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 rounded-full bg-[#0A66C2] px-4 py-2 text-xs font-semibold text-white hover:bg-[#0955a3] transition"
+            >
+              LinkedIn Search
+              <ExternalLink className="h-3.5 w-3.5" />
+            </a>
+          </div>
         </div>
       </div>
     </div>
