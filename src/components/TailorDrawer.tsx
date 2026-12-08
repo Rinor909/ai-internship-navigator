@@ -25,6 +25,7 @@ import {
   Target,
   X,
 } from "lucide-react";
+import { apiPost } from "@/lib/apiFetch";
 
 interface TailorDrawerProps {
   internship: RankedInternship | null;
@@ -217,16 +218,12 @@ export function TailorDrawer({
     setEvalLoading(true);
     setEvalError(null);
     try {
-      const res = await fetch("/api/interview-eval", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
+      const res = await apiPost("/api/interview-eval", {
           question: data.interviewQuestion.question,
           answer: answerText.trim(),
           cvText,
           internship,
-        }),
-      });
+        });
       const json = (await res.json()) as InterviewEvalResponse & { error?: string };
       if (!res.ok) throw new Error(json.error || "Evaluation failed.");
       setEvalResult(json);

@@ -13,6 +13,7 @@ import { CvReadinessCard } from "@/components/CvReadinessCard";
 import { InternshipCard } from "@/components/InternshipCard";
 import { SavedTrackerBoard } from "@/components/SavedTrackerBoard";
 import { TailorDrawer } from "@/components/TailorDrawer";
+import { apiPost } from "@/lib/apiFetch";
 import {
   AlertCircle,
   Bookmark,
@@ -182,17 +183,13 @@ export default function HomePage() {
     setTailorCache({});
     setActiveTab("matches");
     try {
-      const res = await fetch("/api/navigate", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
+      const res = await apiPost("/api/navigate", {
           goal,
           location,
           workMode,
           cvText: cvText.trim() || undefined,
           cvPdfBase64,
-        }),
-      });
+        });
       const json = (await res.json()) as NavigateResponse & { error?: string };
       if (!res.ok) {
         throw new Error(json.error || "Failed to run internship navigator.");
@@ -215,16 +212,12 @@ export default function HomePage() {
 
     setTailorLoading(true);
     try {
-      const res = await fetch("/api/tailor", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
+      const res = await apiPost("/api/tailor", {
           goal,
           cvText: cvText.trim() || undefined,
           cvPdfBase64,
           internship,
-        }),
-      });
+        });
       const json = (await res.json()) as TailorResponse & { error?: string };
       if (!res.ok) {
         throw new Error(json.error || "Failed to tailor CV for this role.");
